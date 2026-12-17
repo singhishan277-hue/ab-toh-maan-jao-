@@ -51,6 +51,8 @@ export default function AudioControl({ live, journeyActive }) {
     if (!engineRef.current) {
       mutedRef.current = false;
       setMuted(false);
+      if (live?.current) live.current.muted = false;
+      if (live?.current?.songAudio) live.current.songAudio.muted = false;
       startEngine();
       return;
     }
@@ -58,6 +60,8 @@ export default function AudioControl({ live, journeyActive }) {
     mutedRef.current = next;
     setMuted(next);
     engineRef.current.setMuted(next);
+    if (live?.current) live.current.muted = next;
+    if (live?.current?.songAudio) live.current.songAudio.muted = next;
     if (!next && engineRef.current.ctx?.state === 'suspended') {
       engineRef.current.start().then((ok) => ok && setStarted(true)).catch(() => {});
     }

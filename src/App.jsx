@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import Scene from './three/Scene';
 import ChoiceButtons from './ui/ChoiceButtons';
 import AudioControl from './ui/AudioControl';
+import Lyrics from './ui/Lyrics';
 import {
   createFormationLayout,
   createFormationSet,
@@ -61,6 +62,8 @@ export default function App() {
     journeyStart: 0,
     journeyProgress: 0,
     droneReveal: debugStage ? 1 : 0,
+    muted: false,
+    songAudio: null,
   });
   const timersRef = useRef([]);
   const timelineStartedRef = useRef(false);
@@ -223,6 +226,8 @@ export default function App() {
       />
 
       <AudioControl live={live} journeyActive={journeyActive} />
+
+      <Lyrics live={live} />
 
       <div className={`loader${hideLoader ? ' is-hidden' : ''}`} role="status" aria-live="polite">
         <div className="loader-mark" aria-hidden="true">

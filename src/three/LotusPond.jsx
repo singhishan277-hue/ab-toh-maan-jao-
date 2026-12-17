@@ -290,9 +290,9 @@ function Water({ live, lowPower, reflRes }) {
             ripples += ring(p, vec2(0.62, -0.17), 0.12, 5.4, 0.26, 0.48) * 0.4;
             ripples += ring(p, vec2(-0.64, -0.3), 0.1, 4.8, 0.62, 0.5) * 0.38;
             // Soft irregular waves so ripples don't read as perfect rings.
-            float w1 = sin(p.x * 14.0 + uTime * 0.7 + sin(p.y * 6.0 - uTime * 0.35) * 1.4);
-            float w2 = sin(p.y * 12.0 - uTime * 0.55 + sin(p.x * 5.0 + uTime * 0.28) * 1.2);
-            ripples += pow(max(w1 * w2, 0.0), 3.0) * 0.35;
+            float waveA = sin(p.x * 14.0 + uTime * 0.7 + sin(p.y * 6.0 - uTime * 0.35) * 1.4);
+            float waveB = sin(p.y * 12.0 - uTime * 0.55 + sin(p.x * 5.0 + uTime * 0.28) * 1.2);
+            ripples += pow(max(waveA * waveB, 0.0), 3.0) * 0.35;
             ripples *= 0.7 + 0.3 * softNoise(p, uTime);
 
             // Fine drifting wave lines and scattered liquid glints.

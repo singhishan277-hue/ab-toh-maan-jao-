@@ -64,6 +64,9 @@ export default function App() {
     droneReveal: debugStage ? 1 : 0,
     muted: false,
     songAudio: null,
+    songStarted: false,
+    songFinished: false,
+    lyricsActive: false,
   });
   const timersRef = useRef([]);
   const timelineStartedRef = useRef(false);

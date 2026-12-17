@@ -32,8 +32,13 @@ const vertexShader = /* glsl */ `
   uniform float uSparkle;
   uniform float uSoft;
   uniform float uDriftScale;
+  uniform float uTextFade;
+  uniform float uCelebrate;
+  uniform float uHeartEnd;
+  uniform float uTextEnd;
 
   varying vec3 vColor;
+  varying float vTextFade;
   varying float vSpark;
 
   const float DELAY_ZONE = ${DELAY_ZONE.toFixed(2)};
@@ -56,6 +61,11 @@ const vertexShader = /* glsl */ `
     );
     a += drift * settled * (0.009 + 0.017 * fract(aSeed * 7.31)) * uDriftScale;
 
+    float textFade = 1.0;
+    if (uCelebrate > 0.5 && float(gl_VertexID) >= uHeartEnd && float(gl_VertexID) < uTextEnd) {
+      textFade = uTextFade;
+    }
+
     vec4 mvPosition = modelViewMatrix * vec4(a, 1.0);
     gl_Position = projectionMatrix * mvPosition;
 
@@ -69,12 +79,14 @@ const vertexShader = /* glsl */ `
     float sizeBoost = 1.0 + hover * 0.5 + uSparkle * 0.14 + soft * 0.2;
     float pointSize = aSize * pop * sizeBoost * uPixelScale / max(1.0, -mvPosition.z);
     pointSize *= 0.92 + 0.14 * shimmer;
-    gl_PointSize = clamp(pointSize, 1.2, 84.0);
+    pointSize *= max(textFade, 0.0);
+    gl_PointSize = clamp(pointSize, 0.0, 84.0);
 
     vec3 col = mix(aColorFrom, aColorTo, e);
     col *= uIntensity * (0.86 + 0.22 * shimmer) * (1.0 + hover * 0.55 + uSparkle * 0.16 + soft * 0.42);
     vColor = col;
     vSpark = shimmer + hover * 0.4;
+    vTextFade = textFade;
   }
 `;
 
@@ -82,18 +94,21 @@ const fragmentShader = /* glsl */ `
   uniform float uReveal;
   varying vec3 vColor;
   varying float vSpark;
+  varying float vTextFade;
 
   void main() {
     vec2 uv = gl_PointCoord - vec2(0.5);
     float d = length(uv) * 2.0;
     if (d > 1.0) discard;
+    if (vTextFade < 0.01) discard;
 
     float core = exp(-d * d * 8.0);
     float halo = exp(-d * d * 2.4) * 0.34;
     float edge = 1.0 - smoothstep(0.7, 1.0, d);
     float alpha = (core + halo) * edge;
+    alpha *= vTextFade;
 
-    vec3 col = vColor * (0.72 + core * 0.8);
+    vec3 col = vColor * (0.72 + core * 0.8) * vTextFade;
     gl_FragColor = vec4(col, alpha * uReveal);
   }
 `;
@@ -111,6 +126,8 @@ function initialStageForMount(name) {
 
 function buildRuntime(formationSet, initName) {
   const { total } = formationSet;
+  const heartEnd = Math.round(total * 0.115);
+  const textEnd = heartEnd + Math.round(total * 0.47) + Math.round(total * 0.335);
   const init = formationSet.getTargets(initName);
   const start = new Float32Array(init.pos);
   const target = new Float32Array(init.pos);
@@ -144,6 +161,10 @@ function buildRuntime(formationSet, initName) {
       uSparkle: { value: 0 },
       uSoft: { value: 0 },
       uReveal: { value: 1 },
+      uTextFade: { value: 1 },
+      uCelebrate: { value: 0 },
+      uHeartEnd: { value: heartEnd },
+      uTextEnd: { value: textEnd },
       uDriftScale: { value: formationSet.layout.driftScale },
     },
     vertexShader,
@@ -391,6 +412,11 @@ export default function DroneSwarm({ formationSet, formation, live, initialStage
     const yesTarget = hover === 'yes' ? 1 : 0;
     const noTarget = hover === 'no' ? 1 : 0;
     const dt = Math.min(0.05, delta || 0.016);
+    const celebrate = formation?.name === 'celebrate';
+    uniforms.uCelebrate.value = celebrate ? 1 : 0;
+    const lyricsActive = !!live?.current?.songStarted && !live?.current?.songFinished;
+    const targetTextFade = celebrate && lyricsActive ? 0 : 1;
+    uniforms.uTextFade.value = THREE.MathUtils.damp(uniforms.uTextFade.value, targetTextFade, 3, dt);
     uniforms.uHoverYes.value = THREE.MathUtils.damp(uniforms.uHoverYes.value, yesTarget, 7, dt);
     uniforms.uHoverNo.value = THREE.MathUtils.damp(uniforms.uHoverNo.value, noTarget, 7, dt);
 

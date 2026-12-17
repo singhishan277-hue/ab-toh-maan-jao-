@@ -14,11 +14,15 @@ function parseSrt(text) {
     if (!m) continue;
     const start = (+m[1]) * 3600 + (+m[2]) * 60 + (+m[3]) + (+m[4]) / 1000;
     const end = (+m[5]) * 3600 + (+m[6]) * 60 + (+m[7]) + (+m[8]) / 1000;
-    const text = lines.slice(2).join(' ').trim();
-    if (!text) continue;
-    const words = text.split(/\s+/).filter((w) => !/^\[.*\]$/.test(w));
+    const rawText = lines.slice(2).join(' ').trim();
+    if (!rawText) continue;
+    // Strip every bracketed/parenthesised marker (e.g. [संगीत], [गाना …], (music))
+    // so non-lyric captions never render.
+    const cleaned = rawText.replace(/\[[^\]]*\]/g, ' ').replace(/\([^)]*\)/g, ' ').replace(/\s+/g, ' ').trim();
+    if (!cleaned) continue;
+    const words = cleaned.split(/\s+/).filter(Boolean);
     if (!words.length) continue;
-    cues.push({ start, end, text, words });
+    cues.push({ start, end, text: cleaned, words });
   }
   return cues;
 }
@@ -65,6 +69,10 @@ export default function Lyrics({ live }) {
     const onEnded = () => {
       setCurrent(null);
       setFinished(true);
+      if (live?.current) {
+        live.current.songFinished = true;
+        live.current.lyricsActive = false;
+      }
     };
     audio.addEventListener('timeupdate', onTime);
     audio.addEventListener('ended', onEnded);
@@ -81,6 +89,10 @@ export default function Lyrics({ live }) {
       const a = audioRef.current;
       if (!a) return;
       a.muted = !!live?.current?.muted;
+      if (live?.current) {
+        live.current.songStarted = true;
+        live.current.songFinished = false;
+      }
       a.play().catch(() => {});
     };
     window.addEventListener('pointerdown', start, { capture: true, passive: true });
@@ -102,6 +114,10 @@ export default function Lyrics({ live }) {
   }, [live]);
 
   const show = current && !finished;
+
+  useEffect(() => {
+    if (live?.current) live.current.lyricsActive = !!show;
+  }, [show, live]);
   return (
     <>
       <audio ref={audioRef} src={songUrl} preload="auto" />

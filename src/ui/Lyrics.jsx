@@ -89,6 +89,7 @@ export default function Lyrics({ live }) {
       const a = audioRef.current;
       if (!a) return;
       a.muted = !!live?.current?.muted;
+      a.volume = typeof live?.current?.volume === 'number' ? live.current.volume : 0.7;
       if (live?.current) {
         live.current.songStarted = true;
         live.current.songFinished = false;

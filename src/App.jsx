@@ -63,6 +63,7 @@ export default function App() {
     journeyProgress: 0,
     droneReveal: debugStage ? 1 : 0,
     muted: false,
+    volume: 0.7,
     songAudio: null,
     songStarted: false,
     songFinished: false,

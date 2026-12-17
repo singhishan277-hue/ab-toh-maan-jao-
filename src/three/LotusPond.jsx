@@ -267,11 +267,15 @@ function Water({ live, lowPower, reflRes }) {
           uniform float uGlow;
           varying vec2 vP;
 
-          float ring(vec2 p, vec2 c, float speed, float freq, float off, float reach) {
+                      float ring(vec2 p, vec2 c, float speed, float freq, float off, float reach) {
             float d = length(p - c);
             float ph = fract(uTime * speed + off - d * freq);
-            float pulse = smoothstep(0.015, 0.055, ph) * (1.0 - smoothstep(0.055, 0.24, ph));
-            return pulse * (1.0 - smoothstep(reach * 0.72, reach, d));
+            float pulse = smoothstep(0.02, 0.09, ph) * (1.0 - smoothstep(0.09, 0.34, ph));
+            return pulse * (1.0 - smoothstep(reach * 0.6, reach, d));
+          }
+
+          float softNoise(vec2 p, float t) {
+            return 0.5 + 0.5 * sin(p.x * 7.0 + t * 0.6 + sin(p.y * 5.0 - t * 0.4) * 1.2);
           }
 
           void main() {
@@ -280,11 +284,16 @@ function Water({ live, lowPower, reflRes }) {
             float edge = 1.0 - smoothstep(0.86, 1.0, r);
 
             float ripples = 0.0;
-            ripples += ring(p, vec2(-0.39, 0.29), 0.155, 5.8, 0.13, 0.62) * 0.85;
-            ripples += ring(p, vec2(0.33, 0.17), 0.125, 6.4, 0.48, 0.60) * 0.78;
-            ripples += ring(p, vec2(-0.08, -0.46), 0.105, 5.2, 0.77, 0.72) * 0.7;
-            ripples += ring(p, vec2(0.62, -0.17), 0.17, 7.0, 0.26, 0.48) * 0.62;
-            ripples += ring(p, vec2(-0.64, -0.3), 0.135, 6.0, 0.62, 0.5) * 0.58;
+            ripples += ring(p, vec2(-0.39, 0.29), 0.11, 4.6, 0.13, 0.62) * 0.55;
+            ripples += ring(p, vec2(0.33, 0.17), 0.095, 5.0, 0.48, 0.60) * 0.5;
+            ripples += ring(p, vec2(-0.08, -0.46), 0.085, 4.2, 0.77, 0.72) * 0.45;
+            ripples += ring(p, vec2(0.62, -0.17), 0.12, 5.4, 0.26, 0.48) * 0.4;
+            ripples += ring(p, vec2(-0.64, -0.3), 0.1, 4.8, 0.62, 0.5) * 0.38;
+            // Soft irregular waves so ripples don't read as perfect rings.
+            float w1 = sin(p.x * 14.0 + uTime * 0.7 + sin(p.y * 6.0 - uTime * 0.35) * 1.4);
+            float w2 = sin(p.y * 12.0 - uTime * 0.55 + sin(p.x * 5.0 + uTime * 0.28) * 1.2);
+            ripples += pow(max(w1 * w2, 0.0), 3.0) * 0.35;
+            ripples *= 0.7 + 0.3 * softNoise(p, uTime);
 
             // Fine drifting wave lines and scattered liquid glints.
             float w1 = sin(p.x * 22.0 + uTime * 1.05 + sin(p.y * 9.0 - uTime * 0.5) * 1.6);
@@ -599,6 +608,7 @@ function PondLights({ live }) {
   const warmRef = useRef();
   const coolRef = useRef();
   const goldRef = useRef();
+  const rimRef = useRef();
   const levelRef = useRef(0);
 
   useFrame((state, delta) => {
@@ -607,16 +617,18 @@ function PondLights({ live }) {
     const target = mood === 'yes' ? 1 : mood === 'no' ? -0.55 : 0;
     levelRef.current = THREE.MathUtils.damp(levelRef.current, target, 1.25, dt);
     const l = levelRef.current;
-    if (warmRef.current) warmRef.current.intensity = 36 + l * 86 + Math.sin(state.clock.elapsedTime * 1.6) * 3;
-    if (coolRef.current) coolRef.current.intensity = 20 + Math.max(0, l) * 56;
-    if (goldRef.current) goldRef.current.intensity = 20 + Math.max(0, l) * 68;
+    if (warmRef.current) warmRef.current.intensity = 40 + l * 90 + Math.sin(state.clock.elapsedTime * 1.6) * 3;
+    if (coolRef.current) coolRef.current.intensity = 24 + Math.max(0, l) * 60;
+    if (goldRef.current) goldRef.current.intensity = 24 + Math.max(0, l) * 72;
+    if (rimRef.current) rimRef.current.intensity = 22 + Math.max(0, l) * 40;
   });
 
   return (
     <group>
-      <pointLight ref={warmRef} position={[0.3, 2.1, 3.1]} color="#ffabc8" intensity={36} distance={20} decay={2} />
-      <pointLight ref={coolRef} position={[-3.8, 1.9, -0.4]} color="#79c8ff" intensity={20} distance={18} decay={2} />
-      <pointLight ref={goldRef} position={[3.4, 1.9, 0.3]} color="#ffd28c" intensity={20} distance={18} decay={2} />
+      <pointLight ref={warmRef} position={[0.3, 2.1, 3.1]} color="#ffabc8" intensity={40} distance={22} decay={2} />
+      <pointLight ref={coolRef} position={[-3.8, 1.9, -0.4]} color="#79c8ff" intensity={24} distance={20} decay={2} />
+      <pointLight ref={goldRef} position={[3.4, 1.9, 0.3]} color="#ffd28c" intensity={24} distance={20} decay={2} />
+      <pointLight ref={rimRef} position={[0.0, 1.4, -4.6]} color="#cfe4ff" intensity={22} distance={22} decay={2} />
     </group>
   );
 }
@@ -657,11 +669,13 @@ export default function LotusPond({ layoutId, live, lowPower, reflRes }) {
     const make = (emissive) =>
       new THREE.MeshStandardMaterial({
         vertexColors: true,
-        roughness: 0.56,
+        roughness: 0.5,
         metalness: 0.0,
         side: THREE.DoubleSide,
         emissive: new THREE.Color(emissive),
-        emissiveIntensity: 0.14,
+        emissiveIntensity: 0.16,
+        transparent: true,
+        opacity: 0.93,
       });
     return {
       rose: make('#ff5f90'),

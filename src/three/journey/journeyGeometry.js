@@ -283,9 +283,9 @@ const WATER_FRAGMENT = /* glsl */ `
 
   float ring(vec2 p, vec2 c, float speed, float off, float reach) {
     float d = length(p - c);
-    float ph = fract(uTime * speed + off - d * 5.2);
-    float pulse = smoothstep(0.015, 0.06, ph) * (1.0 - smoothstep(0.06, 0.25, ph));
-    return pulse * (1.0 - smoothstep(reach * 0.7, reach, d));
+    float ph = fract(uTime * speed + off - d * 4.6);
+    float pulse = smoothstep(0.02, 0.09, ph) * (1.0 - smoothstep(0.09, 0.32, ph));
+    return pulse * (1.0 - smoothstep(reach * 0.55, reach, d));
   }
 
   float heightAt(vec2 p) {
@@ -316,15 +316,15 @@ const WATER_FRAGMENT = /* glsl */ `
     float spec = pow(max(dot(R, normalize(uMoonDir)), 0.0), 46.0);
     col += vec3(0.95, 0.9, 0.76) * spec * 0.72;
 
-    float rings = ring(p, vec2(-0.32, 0.24), 0.105, 0.12, 0.72) * 0.9
-      + ring(p, vec2(0.28, -0.16), 0.09, 0.55, 0.66) * 0.8;
-    col += vec3(0.22, 0.36, 0.68) * rings * 0.13;
+    float rings = ring(p, vec2(-0.32, 0.24), 0.105, 0.12, 0.72) * 0.7
+      + ring(p, vec2(0.28, -0.16), 0.09, 0.55, 0.66) * 0.6;
+    col += vec3(0.22, 0.36, 0.68) * rings * 0.1;
 
     float glint = pow(max(sin(p.x * 34.0 + uTime * 1.05) * sin(p.y * 29.0 - uTime * 0.78), 0.0), 20.0);
-    col += vec3(0.55, 0.68, 0.96) * glint * 0.2;
+    col += vec3(0.55, 0.68, 0.96) * glint * 0.12;
 
     float bloomZone = exp(-r * r * 2.0);
-    col += vec3(0.18, 0.045, 0.085) * bloomZone * (0.24 + 0.12 * sin(uTime * 0.8 + p.x * 4.0));
+    col += vec3(0.18, 0.045, 0.085) * bloomZone * (0.18 + 0.1 * sin(uTime * 0.8 + p.x * 4.0));
 
     float shore = smoothstep(1.02, 0.86, r);
     col = mix(vec3(0.015, 0.035, 0.045), col, 0.3 + 0.7 * shore);
@@ -405,7 +405,7 @@ export function createJourneyAssets() {
   const grassMat = makeWindMaterial(GRASS_VERTEX);
   const flowerMat = makeWindMaterial(FLOWER_VERTEX);
 
-  const spritesMat = makeSoftPointsMaterial(flowerTex, { opacity: 0.78, twinkle: 0.55 });
+  const spritesMat = makeSoftPointsMaterial(glowTex, { opacity: 0.55, twinkle: 0.6 });
   const canopyMat = makeSoftPointsMaterial(blossomTex, { opacity: 0.8, twinkle: 0.7 });
   const pathGlowMat = makeSoftPointsMaterial(flowerTex, { opacity: 0.95, twinkle: 0.5 });
   const ambientMat = makeSoftPointsMaterial(glowTex, { opacity: 1, twinkle: 1 });
@@ -458,32 +458,35 @@ export function createJourneyAssets() {
   const lotusMats = {
     rose: new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.55,
+      roughness: 0.5,
       metalness: 0,
       side: THREE.DoubleSide,
       emissive: new THREE.Color('#ff5f90'),
-      emissiveIntensity: 0.22,
+      emissiveIntensity: 0.26,
       transparent: true,
+      opacity: 0.93,
       fog: true,
     }),
     pink: new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.56,
+      roughness: 0.5,
       metalness: 0,
       side: THREE.DoubleSide,
       emissive: new THREE.Color('#ff6f9a'),
-      emissiveIntensity: 0.2,
+      emissiveIntensity: 0.24,
       transparent: true,
+      opacity: 0.93,
       fog: true,
     }),
     ivory: new THREE.MeshStandardMaterial({
       vertexColors: true,
-      roughness: 0.56,
+      roughness: 0.5,
       metalness: 0,
       side: THREE.DoubleSide,
       emissive: new THREE.Color('#ff85a8'),
-      emissiveIntensity: 0.17,
+      emissiveIntensity: 0.22,
       transparent: true,
+      opacity: 0.93,
       fog: true,
     }),
   };
@@ -651,8 +654,9 @@ export function buildPathGlow() {
     [1.35, 0.95, 0.55],
     [1.35, 0.68, 0.85],
     [0.85, 0.72, 1.3],
-    [1.3, 1.18, 0.98],
+    [1.1, 0.55, 0.95],
     [1.25, 0.8, 1.0],
+    [0.95, 1.1, 0.7],
   ];
   for (let i = 2; i < samples.length - 2; i += 2) {
     const s = samples[i];
@@ -705,10 +709,11 @@ const GRASS_TIP_B = [0.1, 0.27, 0.18];
 const GRASS_BASE = [0.014, 0.042, 0.032];
 
 const FLOWER_PALETTES = [
-  { weight: 0.42, base: [0.95, 0.36, 0.56], tip: [1.24, 0.62, 0.82], center: [1.55, 1.15, 0.55] },
-  { weight: 0.25, base: [0.88, 0.82, 0.76], tip: [1.22, 1.13, 1.02], center: [1.55, 1.2, 0.62] },
-  { weight: 0.22, base: [0.44, 0.28, 0.88], tip: [0.88, 0.62, 1.28], center: [1.5, 1.1, 0.65] },
-  { weight: 0.11, base: [0.68, 0.48, 0.94], tip: [1.05, 0.82, 1.22], center: [1.5, 1.15, 0.62] },
+  { weight: 0.34, base: [0.95, 0.34, 0.58], tip: [1.28, 0.6, 0.84], center: [1.6, 1.18, 0.58] },
+  { weight: 0.12, base: [0.9, 0.86, 0.8], tip: [1.2, 1.15, 1.05], center: [1.55, 1.22, 0.64] },
+  { weight: 0.24, base: [0.42, 0.26, 0.9], tip: [0.86, 0.6, 1.3], center: [1.5, 1.1, 0.66] },
+  { weight: 0.16, base: [0.66, 0.46, 0.96], tip: [1.05, 0.8, 1.24], center: [1.5, 1.15, 0.62] },
+  { weight: 0.14, base: [1.0, 0.82, 0.34], tip: [1.32, 1.05, 0.5], center: [1.6, 1.4, 0.7] },
 ];
 
 function pickPalette(rng) {
@@ -822,17 +827,24 @@ function pickFlowerSpot(x0, z0, rng, centers, validator) {
   return null;
 }
 
-function addFlowerHead(pos, col, bend, phase, idx, vRef, hx, hy, hz, size, pal, rng, pph) {
+function addFlowerHead(pos, col, bend, phase, idx, vRef, hx, hy, hz, size, pal, rng, pph, style) {
   const baseY = hy;
-  const n = 6;
+  const cfg = style === 'daisy'
+    ? { n: 12, width: 0.5, cup: 0.16, tiltMin: 0.35, tiltMax: 0.7 }
+    : style === 'bell'
+      ? { n: 5, width: 0.85, cup: 0.55, tiltMin: 0.7, tiltMax: 1.05 }
+      : style === 'star'
+        ? { n: 7, width: 0.62, cup: 0.22, tiltMin: 0.45, tiltMax: 0.85 }
+        : { n: 6, width: 1.0, cup: 0.26, tiltMin: 0.45, tiltMax: 0.9 };
+  const n = cfg.n;
   for (let k = 0; k < n; k++) {
-    const a = (k / n) * TAU + rng() * 0.3;
+    const a = (k / n) * TAU + (rng() - 0.5) * (style === 'daisy' ? 0.06 : 0.22);
     const ca = Math.cos(a);
     const sa = Math.sin(a);
-    const len = size * (0.9 + rng() * 0.26);
-    const tilt = 0.5 + rng() * 0.42;
+    const len = size * (0.86 + rng() * 0.3);
+    const tilt = cfg.tiltMin + rng() * (cfg.tiltMax - cfg.tiltMin);
     const sinT = Math.sin(tilt);
-    const perp = 0.24 * len;
+    const perp = (0.16 + 0.08 * rng()) * len * cfg.width;
     const start = vRef.v;
     const push = (x, y, z, c, t) => {
       pos.push(x, y, z);
@@ -840,20 +852,21 @@ function addFlowerHead(pos, col, bend, phase, idx, vRef, hx, hy, hz, size, pal, 
       bend.push(t);
       phase.push(pph);
     };
-    push(hx + ca * len * 0.06, baseY + 0.015 * len, hz + sa * len * 0.06, pal.base, 0.96);
-    const midR = len * 0.55;
-    const midY = baseY + sinT * midR + 0.035 * len;
-    const midC = [mix(pal.base[0], pal.tip[0], 0.55), mix(pal.base[1], pal.tip[1], 0.55), mix(pal.base[2], pal.tip[2], 0.55)];
+    push(hx + ca * len * 0.05, baseY + 0.012 * len, hz + sa * len * 0.05, pal.base, 0.96);
+    const midR = len * (0.48 + rng() * 0.12);
+    const midY = baseY + sinT * midR + 0.03 * len;
+    const midC = [mix(pal.base[0], pal.tip[0], 0.5), mix(pal.base[1], pal.tip[1], 0.5), mix(pal.base[2], pal.tip[2], 0.5)];
     push(hx + ca * midR - sa * perp, midY, hz + sa * midR + ca * perp, midC, 0.99);
     push(hx + ca * midR + sa * perp, midY, hz + sa * midR - ca * perp, midC, 0.99);
-    push(hx + ca * len, baseY + sinT * len + 0.04 * len, hz + sa * len, pal.tip, 1);
+    const tipLift = style === 'bell' ? 0.35 : 0.12;
+    push(hx + ca * len, baseY + sinT * len + tipLift * len, hz + sa * len, pal.tip, 1);
     idx.push(start, start + 1, start + 2, start + 1, start + 3, start + 2);
     vRef.v += 4;
   }
-  // Bright little centre.
+  // Bright centre with a soft glow halo.
   const c0 = vRef.v;
-  const cr = size * 0.17;
-  const cy = baseY + 0.06 * size;
+  const cr = size * (style === 'daisy' ? 0.11 : 0.17);
+  const cy = baseY + 0.05 * size;
   pos.push(hx - cr, cy, hz, hx + cr, cy, hz, hx, cy + 0.02, hz - cr, hx, cy + 0.02, hz + cr);
   for (let i = 0; i < 4; i++) {
     col.push(pal.center[0], pal.center[1], pal.center[2]);
@@ -862,6 +875,24 @@ function addFlowerHead(pos, col, bend, phase, idx, vRef, hx, hy, hz, size, pal, 
   }
   idx.push(c0, c0 + 1, c0 + 2, c0, c0 + 1, c0 + 3);
   vRef.v += 4;
+  // A few extra glow specks around the centre for softness.
+  for (let g = 0; g < 3; g++) {
+    const ga = (g / 3) * TAU + rng() * 0.6;
+    const gr = size * (0.09 + rng() * 0.06);
+    const gx = hx + Math.cos(ga) * gr;
+    const gz = hz + Math.sin(ga) * gr;
+    const gy = cy + (rng() - 0.5) * 0.04 * size;
+    const start = vRef.v;
+    const s = size * (0.05 + rng() * 0.04);
+    pos.push(gx - s, gy, gz, gx + s, gy, gz, gx, gy + 0.02, gz - s, gx, gy + 0.02, gz + s);
+    for (let i = 0; i < 4; i++) {
+      col.push(pal.center[0] * 0.85, pal.center[1] * 0.85, pal.center[2] * 0.85);
+      bend.push(1);
+      phase.push(pph);
+    }
+    idx.push(start, start + 1, start + 2, start, start + 1, start + 3);
+    vRef.v += 4;
+  }
 }
 
 function buildFlowerGeometry(x0, z0, rng, count) {
@@ -872,37 +903,57 @@ function buildFlowerGeometry(x0, z0, rng, count) {
   const idx = [];
   const vRef = { v: 0 };
   const centers = [];
-  for (let i = 0; i < 7; i++) {
+  for (let i = 0; i < 9; i++) {
     const s = pickFlowerSpot(x0, z0, rng, [], validFlower);
     if (s) centers.push(s);
   }
+  const styles = ['pinwheel', 'daisy', 'bell', 'star', 'pinwheel', 'daisy'];
   for (let i = 0; i < count; i++) {
     const spot = pickFlowerSpot(x0, z0, rng, centers, validFlower);
     if (!spot) continue;
     const { x, z } = spot;
     const pal = pickPalette(rng);
-    const h = 0.34 + rng() * 0.38;
-    const size = 0.105 + rng() * 0.07;
+    const h = 0.26 + rng() * 0.46;
+    let size = 0.06 + rng() * 0.16;
+    if (rng() < 0.18) size *= 1.7;
+    if (rng() < 0.08) size *= 0.55;
     const y0 = -0.12;
-    const lx = (rng() - 0.5) * 0.18;
-    const lz = (rng() - 0.5) * 0.18;
+    const lx = (rng() - 0.5) * 0.2;
+    const lz = (rng() - 0.5) * 0.2;
     const pph = rng();
+    const style = styles[Math.floor(rng() * styles.length)];
     // Stem: two crossed thin quads.
     for (let q = 0; q < 2; q++) {
       const ang = q * (Math.PI / 2) + rng() * 0.5;
-      const wx = Math.cos(ang) * 0.014;
-      const wz = Math.sin(ang) * 0.014;
+      const wx = Math.cos(ang) * 0.013;
+      const wz = Math.sin(ang) * 0.013;
       const start = vRef.v;
       pos.push(x - wx, y0, z - wz, x + wx, y0, z + wz, x + lx - wx * 0.7, y0 + h, z + lz - wz * 0.7, x + lx + wx * 0.7, y0 + h, z + lz + wz * 0.7);
-      const cb = [0.024, 0.085, 0.06];
-      const ct = [0.05, 0.155, 0.1];
+      const cb = [0.02, 0.075, 0.05];
+      const ct = [0.045, 0.15, 0.095];
       col.push(cb[0], cb[1], cb[2], cb[0], cb[1], cb[2], ct[0], ct[1], ct[2], ct[0], ct[1], ct[2]);
       bend.push(0, 0, 0.86, 0.86);
       phase.push(pph, pph, pph, pph);
       idx.push(start, start + 1, start + 2, start + 1, start + 3, start + 2);
       vRef.v += 4;
     }
-    addFlowerHead(pos, col, bend, phase, idx, vRef, x + lx, y0 + h, z + lz, size, pal, rng, pph);
+    // Small leaf hint on the stem.
+    if (rng() < 0.7) {
+      const leafY = y0 + h * (0.35 + rng() * 0.3);
+      const leafAng = rng() * TAU;
+      const leafLen = 0.07 + rng() * 0.06;
+      const lx2 = Math.cos(leafAng) * leafLen;
+      const lz2 = Math.sin(leafAng) * leafLen;
+      const start = vRef.v;
+      pos.push(x + lx, leafY, z + lz, x + lx + lx2, leafY + 0.02, z + lz + lz2, x + lx - (lz2) * 0.35, leafY - 0.01, z + lz + (lx2) * 0.35);
+      const lc = [0.05, 0.18, 0.1];
+      col.push(lc[0], lc[1], lc[2], lc[0] * 0.7, lc[1] * 0.7, lc[2] * 0.7, lc[0] * 0.85, lc[1] * 0.85, lc[2] * 0.85);
+      bend.push(0.6, 0.6, 0.6);
+      phase.push(pph, pph, pph);
+      idx.push(start, start + 1, start + 2);
+      vRef.v += 3;
+    }
+    addFlowerHead(pos, col, bend, phase, idx, vRef, x + lx, y0 + h, z + lz, size, pal, rng, pph, style);
   }
   if (!vRef.v) return null;
   const g = new THREE.BufferGeometry();
@@ -928,17 +979,12 @@ function buildSpriteGeometry(x0, z0, rng, count) {
   for (let i = 0; i < count; i++) {
     const spot = pickFlowerSpot(x0, z0, rng, centers, validSprite);
     if (!spot) continue;
-    const roll = rng();
-    let c;
-    if (roll < 0.07) c = [1.2, 1.08, 0.86];
-    else {
-      const p = pickPalette(rng);
-      const k = 0.8 + rng() * 0.28;
-      c = [mix(p.base[0], p.tip[0], 0.6) * k, mix(p.base[1], p.tip[1], 0.6) * k, mix(p.base[2], p.tip[2], 0.6) * k];
-    }
-    pos.push(spot.x, 0.14 + rng() * 0.36, spot.z);
+    const p = pickPalette(rng);
+    const k = 0.7 + rng() * 0.3;
+    const c = [mix(p.base[0], p.tip[0], 0.55) * k, mix(p.base[1], p.tip[1], 0.55) * k, mix(p.base[2], p.tip[2], 0.55) * k];
+    pos.push(spot.x, 0.16 + rng() * 0.4, spot.z);
     col.push(c[0], c[1], c[2]);
-    size.push(0.085 + rng() * 0.105);
+    size.push(0.04 + rng() * 0.07);
     phase.push(rng());
     sway.push(0.12 + rng() * 0.12);
   }

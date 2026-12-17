@@ -23,7 +23,11 @@ export default function JourneyCamera({ layoutId, live, onArrive }) {
     const now = performance.now() / 1000;
     const start = live?.current?.journeyStart || 0;
     const raw = start > 0 ? clamp((now - start) / JOURNEY_DURATION, 0, 1) : 0;
-    if (live?.current) live.current.journeyProgress = raw;
+    if (live?.current) {
+      live.current.journeyProgress = raw;
+      const n = raw * raw * (3 - 2 * raw);
+      live.current.dayNight = n;
+    }
 
     sampleJourney(route, raw, posRef.current, lookRef.current);
 

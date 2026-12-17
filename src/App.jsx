@@ -64,6 +64,7 @@ export default function App() {
     droneReveal: debugStage ? 1 : 0,
     muted: false,
     volume: 0.7,
+    dayNight: debugStage ? 1 : 0,
     songAudio: null,
     songStarted: false,
     songFinished: false,

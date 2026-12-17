@@ -2,7 +2,7 @@ import * as THREE from 'three';
 import { clamp, getCameraConfig } from '../formations';
 import { getFinalCameraKeys } from '../CinematicCamera';
 
-export const JOURNEY_DURATION = 44;
+export const JOURNEY_DURATION = 66;
 export const CLEARING_RADIUS = 24;
 
 // Intermediate lotus ponds along the route. The destination pond is the existing one at the origin.

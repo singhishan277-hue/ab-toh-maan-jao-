@@ -53,9 +53,17 @@ const DISTANT_HILLS = [
 /* ---------- ground and distant hills ---------- */
 
 function JourneyMeadow({ assets }) {
+  const meshRef = useRef();
+  const { camera } = useThree();
+  useFrame(() => {
+    const m = meshRef.current;
+    if (!m) return;
+    m.position.x = camera.position.x;
+    m.position.z = camera.position.z + 20;
+  });
   return (
-    <mesh rotation-x={-Math.PI / 2} position={[0, -0.142, 78]} material={assets.meadowMat} renderOrder={-5}>
-      <planeGeometry args={[720, 720, 1, 1]} />
+    <mesh ref={meshRef} rotation-x={-Math.PI / 2} position={[0, -0.142, 78]} material={assets.meadowMat} renderOrder={-5}>
+      <planeGeometry args={[1200, 1200, 1, 1]} />
     </mesh>
   );
 }
@@ -186,7 +194,7 @@ function LandmarkTrees({ assets, counts }) {
 
 /* ---------- journey lotus ponds ---------- */
 
-function JourneyPonds({ assets, fadeRef }) {
+function JourneyPonds({ assets, fadeRef, live }) {
   const bloomGeos = useMemo(
     () => ({
       rose: buildBloomGeometry('rose'),
@@ -310,9 +318,12 @@ function JourneyPonds({ assets, fadeRef }) {
   useFrame((state) => {
     const t = state.clock.elapsedTime;
     const fade = fadeRef.current.fade;
+    const p = fadeRef?.current?.progress ?? 1;
+    const night = p * p * (3 - 2 * p);
     for (const m of waterMats) {
       m.uniforms.uTime.value = t;
       m.uniforms.uFade.value = fade;
+      if (m.uniforms.uNight) m.uniforms.uNight.value = night;
     }
     bankMat.opacity = fade;
     const pads = objects.pads;
@@ -512,12 +523,19 @@ export default function JourneyWorld({ live, tier = 'medium' }) {
     fadeRef.current.camPos.copy(camera.position);
 
     const pxScale = gl.domElement.height / (2 * Math.tan(THREE.MathUtils.degToRad(camera.fov || 40) / 2));
+    const night = live?.current?.dayNight ?? 1;
     for (const m of assets.shaderMats) {
       const u = m.uniforms;
       if (u.uTime) u.uTime.value = clock.elapsedTime;
       if (u.uFade) u.uFade.value = fade;
+      if (u.uNight) u.uNight.value = night;
       if (u.uCamPos) u.uCamPos.value.copy(camera.position);
       if (u.uPixelScale) u.uPixelScale.value = pxScale;
+    }
+    for (const m of assets.hillMats) {
+      const eve = new THREE.Color('#4a3020');
+      const ngt = new THREE.Color('#10284c');
+      m.color.copy(eve).lerp(ngt, night);
     }
     for (const m of assets.fadeMaterials) m.opacity = fade;
     if (groupRef.current) groupRef.current.visible = fade > 0.004;
@@ -536,7 +554,7 @@ export default function JourneyWorld({ live, tier = 'medium' }) {
       <JourneyChunks assets={assets} counts={counts} />
       <LandmarkTrees assets={assets} counts={counts} />
       <SkyHearts assets={assets} />
-      <JourneyPonds assets={assets} fadeRef={fadeRef} />
+      <JourneyPonds assets={assets} fadeRef={fadeRef} live={live} />
       <JourneyAtmosphere assets={assets} tier={tier} fadeRef={fadeRef} />
     </group>
   );

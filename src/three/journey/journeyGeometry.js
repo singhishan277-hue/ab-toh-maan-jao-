@@ -134,12 +134,14 @@ const FLOWER_VERTEX = /* glsl */ `
 
 const WIND_FRAGMENT = /* glsl */ `
   uniform float uFade;
+  uniform float uNight;
   varying vec3 vColor;
   varying float vGlow;
   #include <fog_pars_fragment>
   void main() {
     if (uFade < 0.01) discard;
-    vec3 col = vColor * (1.0 + vGlow);
+    vec3 tint = mix(vec3(1.18, 0.95, 0.72), vec3(1.0, 1.0, 1.0), uNight);
+    vec3 col = vColor * (1.0 + vGlow) * tint;
     gl_FragColor = vec4(col, uFade);
     #include <fog_fragment>
   }
@@ -242,6 +244,7 @@ const MEADOW_VERTEX = /* glsl */ `
 const MEADOW_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uFade;
+  uniform float uNight;
   varying vec3 vWorld;
   #include <fog_pars_fragment>
   void main() {
@@ -249,8 +252,12 @@ const MEADOW_FRAGMENT = /* glsl */ `
     float n = sin(p.x * 0.085 + sin(p.y * 0.06) * 1.7) * 0.5 + 0.5;
     float m = sin(p.y * 0.12 - p.x * 0.035 + 1.7) * 0.5 + 0.5;
     float fine = sin(p.x * 0.9 + p.y * 0.7) * 0.5 + 0.5;
-    vec3 a = vec3(0.02, 0.045, 0.032);
-    vec3 b = vec3(0.036, 0.08, 0.05);
+    vec3 aE = vec3(0.05, 0.035, 0.02);
+    vec3 bE = vec3(0.09, 0.06, 0.035);
+    vec3 aN = vec3(0.02, 0.045, 0.032);
+    vec3 bN = vec3(0.036, 0.08, 0.05);
+    vec3 a = mix(aE, aN, uNight);
+    vec3 b = mix(bE, bN, uNight);
     vec3 col = mix(a, b, n * 0.55 + m * 0.3 + fine * 0.06);
     col *= 0.94 + 0.06 * sin(p.x * 0.02 + uTime * 0.06);
     gl_FragColor = vec4(col, uFade);
@@ -276,6 +283,7 @@ const WATER_VERTEX = /* glsl */ `
 const WATER_FRAGMENT = /* glsl */ `
   uniform float uTime;
   uniform float uFade;
+  uniform float uNight;
   uniform vec3 uMoonDir;
   varying vec2 vP;
   varying vec3 vWorld;
@@ -308,26 +316,32 @@ const WATER_FRAGMENT = /* glsl */ `
     vec3 V = normalize(cameraPosition - vWorld);
     float fres = pow(1.0 - max(dot(V, N), 0.0), 2.2);
 
-    vec3 deep = vec3(0.008, 0.026, 0.055);
-    vec3 sky = vec3(0.038, 0.082, 0.195);
+    float ngt = uNight;
+    vec3 deep = mix(vec3(0.12, 0.06, 0.035), vec3(0.008, 0.026, 0.055), ngt);
+    vec3 sky = mix(vec3(0.32, 0.18, 0.09), vec3(0.038, 0.082, 0.195), ngt);
     vec3 col = mix(deep, sky, 0.16 + 0.46 * fres);
 
     vec3 R = reflect(-V, N);
     float spec = pow(max(dot(R, normalize(uMoonDir)), 0.0), 46.0);
-    col += vec3(0.95, 0.9, 0.76) * spec * 0.72;
+    vec3 specCol = mix(vec3(1.0, 0.82, 0.55), vec3(0.95, 0.9, 0.76), ngt);
+    col += specCol * spec * 0.72;
 
     float rings = ring(p, vec2(-0.32, 0.24), 0.105, 0.12, 0.72) * 0.7
       + ring(p, vec2(0.28, -0.16), 0.09, 0.55, 0.66) * 0.6;
-    col += vec3(0.22, 0.36, 0.68) * rings * 0.1;
+    vec3 ringCol = mix(vec3(0.45, 0.30, 0.18), vec3(0.22, 0.36, 0.68), ngt);
+    col += ringCol * rings * 0.1;
 
     float glint = pow(max(sin(p.x * 34.0 + uTime * 1.05) * sin(p.y * 29.0 - uTime * 0.78), 0.0), 20.0);
-    col += vec3(0.55, 0.68, 0.96) * glint * 0.12;
+    vec3 glintCol = mix(vec3(0.85, 0.70, 0.50), vec3(0.55, 0.68, 0.96), ngt);
+    col += glintCol * glint * 0.12;
 
     float bloomZone = exp(-r * r * 2.0);
-    col += vec3(0.18, 0.045, 0.085) * bloomZone * (0.18 + 0.1 * sin(uTime * 0.8 + p.x * 4.0));
+    vec3 bloomCol = mix(vec3(0.25, 0.12, 0.06), vec3(0.18, 0.045, 0.085), ngt);
+    col += bloomCol * bloomZone * (0.18 + 0.1 * sin(uTime * 0.8 + p.x * 4.0));
 
     float shore = smoothstep(1.02, 0.86, r);
-    col = mix(vec3(0.015, 0.035, 0.045), col, 0.3 + 0.7 * shore);
+    vec3 shoreCol = mix(vec3(0.05, 0.03, 0.02), vec3(0.015, 0.035, 0.045), ngt);
+    col = mix(shoreCol, col, 0.3 + 0.7 * shore);
 
     gl_FragColor = vec4(col, uFade);
     #include <fog_fragment>
@@ -343,6 +357,7 @@ export function createWaterMaterial(pond) {
     uniforms: makeFogUniforms({
       uTime: { value: 0 },
       uFade: { value: 1 },
+      uNight: { value: 1 },
       uMoonDir: { value: new THREE.Vector3(-0.24, 0.22, -0.94).normalize() },
       uRadius: { value: new THREE.Vector2(pond.rx, pond.rz) },
     }),
@@ -381,6 +396,7 @@ function makeWindMaterial(vertexShader) {
     uniforms: makeFogUniforms({
       uTime: { value: 0 },
       uFade: { value: 1 },
+      uNight: { value: 1 },
       uCamPos: { value: new THREE.Vector3() },
     }),
     vertexShader,
@@ -428,7 +444,7 @@ export function createJourneyAssets() {
   });
 
   const meadowMat = new THREE.ShaderMaterial({
-    uniforms: makeFogUniforms({ uTime: { value: 0 }, uFade: { value: 1 } }),
+    uniforms: makeFogUniforms({ uTime: { value: 0 }, uFade: { value: 1 }, uNight: { value: 1 } }),
     vertexShader: MEADOW_VERTEX,
     fragmentShader: MEADOW_FRAGMENT,
     transparent: true,

@@ -1,5 +1,5 @@
 import { useMemo, useRef } from 'react';
-import { Canvas, useFrame } from '@react-three/fiber';
+import { Canvas, useFrame, useThree } from '@react-three/fiber';
 import { Bloom, DepthOfField, EffectComposer, ToneMapping, Vignette } from '@react-three/postprocessing';
 import { ToneMappingMode } from 'postprocessing';
 import * as THREE from 'three';
@@ -34,15 +34,59 @@ function detectGpuTier() {
   }
 }
 
-function SceneLights() {
+function SceneLights({ live }) {
+  const hemiRef = useRef();
+  const ambRef = useRef();
+  const keyRef = useRef();
+  const fillRef = useRef();
+  useFrame(() => {
+    const n = live?.current?.dayNight ?? 1;
+    // evening 0 -> night 1
+    if (hemiRef.current) {
+      hemiRef.current.color.setHex(n < 0.5 ? 0xffb37a : 0x88a6ff);
+      hemiRef.current.groundColor.setHex(n < 0.5 ? 0x4a2a1a : 0x08151d);
+      hemiRef.current.intensity = 0.45 + (1 - n) * 0.25;
+    }
+    if (ambRef.current) {
+      ambRef.current.color.setHex(n < 0.5 ? 0xffd9b0 : 0x647bb8);
+      ambRef.current.intensity = 0.28 + (1 - n) * 0.16;
+    }
+    if (keyRef.current) {
+      keyRef.current.color.setHex(n < 0.5 ? 0xffd2a0 : 0xdbe8ff);
+      keyRef.current.intensity = 1.4 + (1 - n) * 0.9;
+    }
+    if (fillRef.current) {
+      fillRef.current.color.setHex(n < 0.5 ? 0xffb89a : 0xffd9d2);
+      fillRef.current.intensity = 0.6 + (1 - n) * 0.5;
+    }
+  });
   return (
     <>
-      <hemisphereLight args={['#88a6ff', '#08151d', 0.7]} />
-      <ambientLight intensity={0.34} color="#647bb8" />
-      <directionalLight position={[-7, 14, 8]} intensity={2.1} color="#dbe8ff" />
-      <directionalLight position={[4, 6, 12]} intensity={0.9} color="#ffd9d2" />
+      <hemisphereLight ref={hemiRef} args={['#88a6ff', '#08151d', 0.7]} />
+      <ambientLight ref={ambRef} intensity={0.34} color="#647bb8" />
+      <directionalLight ref={keyRef} position={[-7, 14, 8]} intensity={2.1} color="#dbe8ff" />
+      <directionalLight ref={fillRef} position={[4, 6, 12]} intensity={0.9} color="#ffd9d2" />
     </>
   );
+}
+
+function DayNightDriver({ live }) {
+  const { scene } = useThree();
+  useFrame(() => {
+    const n = live?.current?.dayNight ?? 1;
+    const eveBg = new THREE.Color('#f0a060');
+    const nightBg = new THREE.Color('#030817');
+    const eveFog = new THREE.Color('#c98a5a');
+    const nightFog = new THREE.Color('#061329');
+    if (scene.background && scene.background.isColor) {
+      scene.background.lerpColors(eveBg, nightBg, n);
+    }
+    if (scene.fog && scene.fog.color) {
+      scene.fog.color.lerpColors(eveFog, nightFog, n);
+      scene.fog.density = 0.006 + (0.0105 - 0.006) * n;
+    }
+  });
+  return null;
 }
 
 /* Keeps the untouched destination pond out of the render while the camera
@@ -137,12 +181,13 @@ export default function Scene({ layout, formationSet, formation, viewport, live,
     >
       <color attach="background" args={['#030817']} />
       <fogExp2 attach="fog" args={['#061329', 0.0105]} />
-      <SceneLights />
+      <SceneLights live={live} />
+      <DayNightDriver live={live} />
       <CinematicCamera layoutId={layout.id} live={live} active={!journeyActive} />
       {journeyActive && (
         <JourneyCamera layoutId={layout.id} live={live} onArrive={journey?.onArrive} />
       )}
-      <SkyAndGarden layoutId={layout.id} />
+      <SkyAndGarden layoutId={layout.id} live={live} />
       {journeyActive && <JourneyWorld live={live} tier={quality.tier} />}
       <FinalPondGate journeyActive={journeyActive} live={live}>
         <LotusPond layoutId={layout.id} live={live} lowPower={lowPower} reflRes={quality.reflRes} />

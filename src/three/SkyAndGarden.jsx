@@ -111,11 +111,11 @@ function makeMoonTexture() {
 
 /* ---------- sky ---------- */
 
-function SkyDome() {
+function SkyDome({ live }) {
   const material = useMemo(
     () =>
       new THREE.ShaderMaterial({
-        uniforms: { uTime: { value: 0 } },
+        uniforms: { uTime: { value: 0 }, uNight: { value: 1 } },
         side: THREE.BackSide,
         depthWrite: false,
         depthTest: false,
@@ -129,23 +129,34 @@ function SkyDome() {
         `,
         fragmentShader: /* glsl */ `
           uniform float uTime;
+          uniform float uNight;
           varying vec3 vDir;
           void main() {
             vec3 d = normalize(vDir);
             float h = d.y;
-            vec3 top = vec3(0.004, 0.009, 0.030);
-            vec3 mid = vec3(0.012, 0.032, 0.095);
-            vec3 horizon = vec3(0.045, 0.082, 0.185);
+            float n = uNight;
+            // evening (0) -> night (1)
+            vec3 topE = vec3(0.18, 0.26, 0.48);
+            vec3 midE = vec3(0.52, 0.30, 0.24);
+            vec3 horE = vec3(0.95, 0.52, 0.28);
+            vec3 topN = vec3(0.004, 0.009, 0.030);
+            vec3 midN = vec3(0.012, 0.032, 0.095);
+            vec3 horN = vec3(0.045, 0.082, 0.185);
+            vec3 top = mix(topE, topN, n);
+            vec3 mid = mix(midE, midN, n);
+            vec3 horizon = mix(horE, horN, n);
             vec3 col = mix(horizon, mid, smoothstep(-0.06, 0.18, h));
             col = mix(col, top, smoothstep(0.1, 0.72, h));
 
             float band = sin(d.x * 3.1 + sin(d.z * 2.4 + 0.8) * 1.35 + uTime * 0.012);
             band = pow(band * 0.5 + 0.5, 3.0);
             float veil = exp(-pow((h - 0.15) * 3.6, 2.0));
-            col += vec3(0.035, 0.065, 0.16) * band * veil;
+            vec3 veilCol = mix(vec3(0.18, 0.10, 0.06), vec3(0.035, 0.065, 0.16), n);
+            col += veilCol * band * veil;
 
             float low = exp(-pow((h + 0.03) * 7.0, 2.0));
-            col += vec3(0.055, 0.05, 0.075) * low;
+            vec3 lowCol = mix(vec3(0.18, 0.09, 0.05), vec3(0.055, 0.05, 0.075), n);
+            col += lowCol * low;
             gl_FragColor = vec4(col, 1.0);
           }
         `,
@@ -155,6 +166,7 @@ function SkyDome() {
 
   useFrame((state) => {
     material.uniforms.uTime.value = state.clock.elapsedTime;
+    material.uniforms.uNight.value = live?.current?.dayNight ?? 1;
   });
 
   return (
@@ -164,7 +176,7 @@ function SkyDome() {
   );
 }
 
-function Stars() {
+function Stars({ live }) {
   const { gl } = useThree();
   const { geo, mat } = useMemo(() => {
     const rng = mulberry32(3107);
@@ -194,7 +206,7 @@ function Stars() {
     geometry.setAttribute('aSeed', new THREE.BufferAttribute(seed, 1));
     geometry.setAttribute('aTint', new THREE.BufferAttribute(tint, 3));
     const material = new THREE.ShaderMaterial({
-      uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(2, gl.getPixelRatio()) } },
+      uniforms: { uTime: { value: 0 }, uPixelRatio: { value: Math.min(2, gl.getPixelRatio()) }, uNight: { value: 1 } },
       transparent: true,
       depthWrite: false,
       blending: THREE.AdditiveBlending,
@@ -217,6 +229,7 @@ function Stars() {
         }
       `,
       fragmentShader: /* glsl */ `
+        uniform float uNight;
         varying float vTwinkle;
         varying vec3 vTint;
         void main() {
@@ -225,7 +238,7 @@ function Stars() {
           float core = exp(-d * d * 9.0);
           float halo = exp(-d * d * 2.5) * 0.3;
           float alpha = (core + halo) * (1.0 - smoothstep(0.8, 1.0, d));
-          gl_FragColor = vec4(vTint * (0.7 + core * 0.8), alpha * vTwinkle * 0.8);
+          gl_FragColor = vec4(vTint * (0.7 + core * 0.8), alpha * vTwinkle * 0.8 * uNight);
         }
       `,
     });
@@ -235,12 +248,13 @@ function Stars() {
   useFrame((state) => {
     mat.uniforms.uTime.value = state.clock.elapsedTime;
     mat.uniforms.uPixelRatio.value = Math.min(2, gl.getPixelRatio());
+    mat.uniforms.uNight.value = live?.current?.dayNight ?? 1;
   });
 
   return <points geometry={geo} material={mat} frustumCulled={false} renderOrder={-900} />;
 }
 
-function Moon({ layoutId }) {
+function Moon({ layoutId, live }) {
   const { size } = useThree();
   const aspect = size.width / Math.max(1, size.height);
   const moonTex = useMemo(() => makeMoonTexture(), []);
@@ -279,8 +293,27 @@ function Moon({ layoutId }) {
     return { position: pos.toArray(), diameter: radius * 2 };
   }, [aspect, layoutId]);
 
+  const groupRef = useRef();
+  const baseOpacitiesRef = useRef(null);
+  useFrame(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const n = live?.current?.dayNight ?? 1;
+    if (!baseOpacitiesRef.current) {
+      baseOpacitiesRef.current = new Map();
+      group.traverse((o) => {
+        if (o.material) baseOpacitiesRef.current.set(o, o.material.opacity);
+      });
+    }
+    group.traverse((o) => {
+      if (o.material && baseOpacitiesRef.current.has(o)) {
+        o.material.opacity = baseOpacitiesRef.current.get(o) * n;
+      }
+    });
+  });
+
   return (
-    <group position={placement.position}>
+    <group ref={groupRef} position={placement.position}>
       <sprite scale={[placement.diameter * 3.4, placement.diameter * 3.4, 1]} renderOrder={-880}>
         <spriteMaterial map={haloBlue} transparent depthWrite={false} blending={THREE.AdditiveBlending} opacity={0.46} fog={false} />
       </sprite>
@@ -296,7 +329,19 @@ function Moon({ layoutId }) {
 
 /* ---------- distant world ---------- */
 
-function Hills() {
+function Hills({ live }) {
+  const groupRef = useRef();
+  const eveColor = useMemo(() => new THREE.Color('#4a2f1f'), []);
+  const nightColor = useMemo(() => new THREE.Color('#10284c'), []);
+  useFrame(() => {
+    const group = groupRef.current;
+    if (!group) return;
+    const n = live?.current?.dayNight ?? 1;
+    const c = eveColor.clone().lerp(nightColor, n);
+    group.traverse((o) => {
+      if (o.material && o.material.color) o.material.color.copy(c);
+    });
+  });
   const hills = [
     { p: [-30, -0.8, -48], s: [26, 7.2, 12], c: '#10284c' },
     { p: [28, -1.2, -52], s: [31, 8.4, 13], c: '#0f2648' },
@@ -305,7 +350,7 @@ function Hills() {
     { p: [14, -2.0, -36], s: [18, 4.6, 9], c: '#0c2240' },
   ];
   return (
-    <group>
+    <group ref={groupRef}>
       {hills.map((h, i) => (
         <mesh key={i} position={h.p} scale={h.s}>
           <sphereGeometry args={[1, 24, 16]} />
@@ -613,14 +658,14 @@ function Ground() {
   );
 }
 
-export default function SkyAndGarden({ layoutId }) {
+export default function SkyAndGarden({ layoutId, live }) {
   const glowTex = useMemo(() => makeBlossomTexture(), []);
   return (
     <group>
-      <SkyDome />
-      <Stars />
-      <Moon layoutId={layoutId} />
-      <Hills />
+      <SkyDome live={live} />
+      <Stars live={live} />
+      <Moon layoutId={layoutId} live={live} />
+      <Hills live={live} />
       <InstancedSilhouettes />
       <Ground />
       <GlowFlowers layoutId={layoutId} />
